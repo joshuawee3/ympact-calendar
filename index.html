@@ -132,13 +132,14 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .dow { margin: 0 -16px; }
   .month { margin: 0 -16px; border-left: 0; border-right: 0; border-radius: 0; }
   /* event names get up to 2 lines inside each bar */
-  .week { grid-template-rows: 24px repeat(var(--lanes), 26px) 14px; }
-  .bar { display: flex; align-items: center; margin: 0 1px; padding: 1px 3px; font-size: 10px; line-height: 12px; white-space: normal; text-overflow: clip; }
+  /* every day square = date number + exactly 5 rows of 14px. Holiday = 1 row, other event = 2 rows, dots = row 5 */
+  .week { grid-template-rows: 24px repeat(5, 14px); row-gap: 0; }
+  .bar { display: flex; align-items: center; margin: 1px 1px; padding: 0 3px; font-size: 10px; line-height: 12px; white-space: normal; text-overflow: clip; }
   .bar.cl { margin-left: 0; }
   .bar.cr { margin-right: 0; }
   .bar.tbc { padding: 0 2px; line-height: 11px; }
+  .bar.tbc.hol { border-width: 1px; line-height: 10px; }
   .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
-  .bar.hol { padding-top: 0; padding-bottom: 0; }
   .bar.hol .bt { -webkit-line-clamp: 1; }
   .bar.lead { position: relative; padding-left: 12px; }
   .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
@@ -379,6 +380,7 @@ function renderMonth() {
       .map(function (ev) {
         return { ev: ev, c1: Math.max(ev.s, w0) - w0, c2: Math.min(ev.e, w0 + 6) - w0 };
       });
+    if (!WIDE) { html += mobileWeek(w0, segs); continue; }
     const laneEnds = [];
     segs.forEach(function (sg) {
       let l = 0;
@@ -407,20 +409,62 @@ function renderMonth() {
       cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
       if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (shown + 2) + '" aria-hidden="true">&bull;&bull;&bull;</div>';
     }
-    // On phones a lane holding only holidays is one line high (14px), other lanes stay two lines (26px).
-    let rowsStyle = '';
-    if (!WIDE) {
-      const rows = [];
-      for (let l = 0; l < shown; l++) {
-        const inLane = segs.filter(function (sg) { return sg.lane === l; });
-        rows.push(inLane.length && inLane.every(function (sg) { return sg.ev.type === 'Holidays'; }) ? '14px' : '26px');
-      }
-      rowsStyle = ';grid-template-rows:24px ' + rows.join(' ') + ' 14px';
-    }
-    html += '<div class="week" style="--lanes:' + shown + rowsStyle + '">' + cells + bars + more + '</div>';
+    html += '<div class="week" style="--lanes:' + shown + '">' + cells + bars + more + '</div>';
   }
   document.getElementById('grid').innerHTML = html;
   renderDetail(evs);
+}
+
+/* Phone layout: each week has 5 rows. Holidays take 1 row, other events take 2 rows, "..." takes row 5. */
+function mobileWeek(w0, segs) {
+  const ROWS = 5;
+  const isHol = function (sg) { return sg.ev.type === 'Holidays'; };
+  const order = segs.slice().sort(function (a, b) { return (isHol(b) ? 1 : 0) - (isHol(a) ? 1 : 0); });
+  const dotted = [false, false, false, false, false, false, false];
+  function place() {
+    const occ = [];
+    for (let c = 0; c < 7; c++) occ.push([false, false, false, false, false]);
+    order.forEach(function (sg) {
+      const h = isHol(sg) ? 1 : 2;
+      let limit = ROWS;
+      for (let c = sg.c1; c <= sg.c2; c++) if (dotted[c]) limit = ROWS - 1;
+      sg.row = -1;
+      for (let r = 0; r + h <= limit && sg.row < 0; r++) {
+        let free = true;
+        for (let c = sg.c1; c <= sg.c2 && free; c++) for (let k = r; k < r + h; k++) if (occ[c][k]) free = false;
+        if (free) {
+          sg.row = r;
+          for (let c = sg.c1; c <= sg.c2; c++) for (let k = r; k < r + h; k++) occ[c][k] = true;
+        }
+      }
+      sg.h = h;
+    });
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    place();
+    let changed = false;
+    order.forEach(function (sg) {
+      if (sg.row >= 0) return;
+      for (let c = sg.c1; c <= sg.c2; c++) if (!dotted[c]) { dotted[c] = true; changed = true; }
+    });
+    if (!changed) break;
+  }
+  const today = todayDay();
+  let cells = '', bars = '', more = '';
+  for (let c = 0; c < 7; c++) {
+    const day = w0 + c, p = parts(day);
+    const cls = 'cell' + (p.m !== state.m ? ' out' : '') + (day === today ? ' today' : '') + (day === state.sel ? ' sel' : '');
+    cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
+    if (dotted[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (ROWS + 1) + '" aria-hidden="true">&bull;&bull;&bull;</div>';
+  }
+  order.forEach(function (sg) {
+    if (sg.row < 0) return;
+    const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
+    const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (isHol(sg) ? ' hol' : '') + (ev.lead ? ' lead' : '') +
+      (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
+    bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.row + 2) + '/span ' + sg.h + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
+  });
+  return '<div class="week">' + cells + bars + more + '</div>';
 }
 
 function renderDetail(evs) {
