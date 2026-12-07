@@ -74,8 +74,9 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 .month { border: 1.5px solid var(--maroon); border-radius: 12px; overflow: hidden; background: var(--paper); }
 .week {
   --lanes: 3;
+  --hlanes: 0;
   display: grid; grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: 24px repeat(var(--lanes), 17px) 14px;
+  grid-template-rows: 24px repeat(var(--hlanes), 17px) repeat(var(--lanes), 17px) 14px;
   row-gap: 2px; padding-bottom: 3px;
   border-top: 1px solid var(--line); position: relative;
 }
@@ -134,7 +135,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .dow { margin: 0 -16px; }
   .month { margin: 0 -16px; border-left: 0; border-right: 0; border-radius: 0; }
   /* event names get up to 2 lines inside each bar */
-  .week { grid-template-rows: 24px repeat(var(--lanes), 26px) 14px; }
+  .week { grid-template-rows: 24px repeat(var(--hlanes), 15px) repeat(var(--lanes), 26px) 14px; }
   .bar { display: flex; align-items: center; margin: 0 1px; padding: 1px 3px; font-size: 10px; line-height: 12px; white-space: normal; text-overflow: clip; }
   .bar.cl { margin-left: 0; }
   .bar.cr { margin-right: 0; }
@@ -142,12 +143,14 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .bar.lead { position: relative; padding-left: 12px; }
   .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
-  .bar.holiday .bt { -webkit-line-clamp: 1; }
+  .bar.holiday { padding: 1px 4px; }
+  .bar.holiday .bt { -webkit-line-clamp: 1; line-height: 13px; }
 }
 @media (min-width: 700px) {
-  .week { --lanes: 4; grid-template-rows: 28px repeat(var(--lanes), 20px) 16px; }
+  .week { --lanes: 4; grid-template-rows: 28px repeat(var(--hlanes), 15px) repeat(var(--lanes), 20px) 16px; }
   .bar { font-size: 12px; line-height: 20px; }
   .bar.tbc { line-height: 17px; }
+  .bar.holiday { font-size: 11px; line-height: 15px; }
   .cell { font-size: 13px; padding: 4px 8px; }
   .entry { grid-template-columns: 120px 1fr; }
   .wordmark { font-size: 28px; }
@@ -366,50 +369,66 @@ function renderMonth() {
   const today = todayDay();
   const WIDE = !!(window.matchMedia && window.matchMedia('(min-width: 700px)').matches);
   const MAXL = WIDE ? 4 : 2;
+  const HMAXL = 2; // holidays get their own thin lanes, stacked above the regular event lanes
+  const hasHolidays = evs.some(function (ev) { return ev.type === 'Holidays'; });
+  const hlanes = hasHolidays ? HMAXL : 0;
   let html = '';
 
-  for (let w = 0; w < weeks; w++) {
-    const w0 = gridStart + w * 7;
-    const segs = evs.filter(function (ev) { return ev.e >= w0 && ev.s <= w0 + 6; })
+  function makeSegs(list, w0) {
+    return list.filter(function (ev) { return ev.e >= w0 && ev.s <= w0 + 6; })
       .sort(function (a, b) { return a.s - b.s || b.span - a.span || a.title.localeCompare(b.title); })
       .map(function (ev) {
         return { ev: ev, c1: Math.max(ev.s, w0) - w0, c2: Math.min(ev.e, w0 + 6) - w0 };
-      })
-      // Holidays show weekdays only: clip each week's segment to Mon-Fri (columns 1-5), drop weekend-only slivers.
-      .map(function (sg) {
-        if (sg.ev.type !== 'Holidays') return sg;
-        return { ev: sg.ev, c1: Math.max(sg.c1, 1), c2: Math.min(sg.c2, 5) };
-      })
-      .filter(function (sg) { return sg.c1 <= sg.c2; });
+      });
+  }
+  function pack(segs, cap, hidden) {
     const laneEnds = [];
     segs.forEach(function (sg) {
       let l = 0;
       while (laneEnds[l] !== undefined && laneEnds[l] >= sg.c1) l++;
-      laneEnds[l] = sg.c2;
       sg.lane = l;
+      if (l >= cap) { for (let c = sg.c1; c <= sg.c2; c++) hidden[c]++; }
+      else laneEnds[l] = sg.c2;
     });
-    const shown = MAXL;   // rows per week stay fixed: 2 on phones, 4 on wider screens. Extra events show as "+N".
+  }
+
+  for (let w = 0; w < weeks; w++) {
+    const w0 = gridStart + w * 7;
+    const holidayEvs = evs.filter(function (ev) { return ev.type === 'Holidays'; });
+    const otherEvs = evs.filter(function (ev) { return ev.type !== 'Holidays'; });
+    // Holidays show weekdays only: clip each week's segment to Mon-Fri (columns 1-5), drop weekend-only slivers.
+    const hSegs = makeSegs(holidayEvs, w0)
+      .map(function (sg) { return { ev: sg.ev, c1: Math.max(sg.c1, 1), c2: Math.min(sg.c2, 5) }; })
+      .filter(function (sg) { return sg.c1 <= sg.c2; });
+    const eSegs = makeSegs(otherEvs, w0);
+
     const hidden = [0, 0, 0, 0, 0, 0, 0];
+    pack(hSegs, hlanes, hidden);
+    pack(eSegs, MAXL, hidden);
+
     let bars = '';
-    segs.forEach(function (sg) {
-      if (sg.lane >= MAXL) {
-        for (let c = sg.c1; c <= sg.c2; c++) hidden[c]++;
-        return;
-      }
+    hSegs.forEach(function (sg) {
+      if (sg.lane >= hlanes) return;
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
-      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.lead ? ' lead' : '') +
-        (ev.type === 'Holidays' ? ' holiday' : '') +
+      const cls = 'bar holiday ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
       bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
+    });
+    eSegs.forEach(function (sg) {
+      if (sg.lane >= MAXL) return;
+      const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
+      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.lead ? ' lead' : '') +
+        (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
+      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2 + hlanes) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
     });
     let cells = '', more = '';
     for (let c = 0; c < 7; c++) {
       const day = w0 + c, p = parts(day);
       const cls = 'cell' + (p.m !== state.m ? ' out' : '') + (day === today ? ' today' : '') + (day === state.sel ? ' sel' : '');
       cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
-      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (shown + 2) + '" aria-label="' + hidden[c] + ' more">&bull;&bull;&bull;</div>';
+      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (hlanes + MAXL + 2) + '" aria-label="' + hidden[c] + ' more">&bull;&bull;&bull;</div>';
     }
-    html += '<div class="week" style="--lanes:' + shown + '">' + cells + bars + more + '</div>';
+    html += '<div class="week" style="--lanes:' + MAXL + ';--hlanes:' + hlanes + '">' + cells + bars + more + '</div>';
   }
   document.getElementById('grid').innerHTML = html;
   renderDetail(evs);
