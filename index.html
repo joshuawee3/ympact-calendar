@@ -95,7 +95,7 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 .bar.tbc { background: transparent; color: var(--maroon); border: 1.5px dashed var(--c); line-height: 14px; }
 .s-c.tbc, .s-n.tbc { border-color: var(--maroon); }
 .bar.lead::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 1px; background: currentColor; transform: rotate(45deg); vertical-align: 1px; }
-.more { z-index: 1; text-align: center; font-size: 12px; font-weight: 700; line-height: 14px; letter-spacing: 2px; color: var(--muted); pointer-events: none; }
+.more { z-index: 1; text-align: left; padding-left: 4px; font-size: 12px; font-weight: 700; line-height: 14px; letter-spacing: 2px; color: var(--muted); pointer-events: none; }
 
 /* day detail + list */
 .panel { margin-top: 16px; background: var(--paper); border: 1.5px solid var(--maroon); border-radius: 12px; padding: 14px 16px; }
@@ -187,7 +187,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 
   <div id="status"></div>
   <div id="monthView">
-    <div class="dow" aria-hidden="true"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+    <div class="dow" aria-hidden="true"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
     <div class="month" id="grid"></div>
     <div class="panel" id="detail" aria-live="polite"></div>
   </div>
@@ -362,7 +362,7 @@ function renderMonth() {
   const evs = visible();
   const first = Date.UTC(state.y, state.m, 1) / DAY_MS;
   const dim = new Date(Date.UTC(state.y, state.m + 1, 0)).getUTCDate();
-  const lead = parts(first).dow;
+  const lead = (parts(first).dow + 6) % 7;
   const gridStart = first - lead;
   const weeks = Math.ceil((lead + dim) / 7);
   const today = todayDay();
