@@ -138,6 +138,8 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .bar.cr { margin-right: 0; }
   .bar.tbc { padding: 0 2px; line-height: 11px; }
   .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .bar.hol { padding-top: 0; padding-bottom: 0; }
+  .bar.hol .bt { -webkit-line-clamp: 1; }
   .bar.lead { position: relative; padding-left: 12px; }
   .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
 }
@@ -394,7 +396,7 @@ function renderMonth() {
         return;
       }
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
-      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.lead ? ' lead' : '') +
+      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.type === 'Holidays' ? ' hol' : '') + (ev.lead ? ' lead' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
       bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
     });
@@ -405,7 +407,17 @@ function renderMonth() {
       cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
       if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (shown + 2) + '" aria-hidden="true">&bull;&bull;&bull;</div>';
     }
-    html += '<div class="week" style="--lanes:' + shown + '">' + cells + bars + more + '</div>';
+    // On phones a lane holding only holidays is one line high (14px), other lanes stay two lines (26px).
+    let rowsStyle = '';
+    if (!WIDE) {
+      const rows = [];
+      for (let l = 0; l < shown; l++) {
+        const inLane = segs.filter(function (sg) { return sg.lane === l; });
+        rows.push(inLane.length && inLane.every(function (sg) { return sg.ev.type === 'Holidays'; }) ? '14px' : '26px');
+      }
+      rowsStyle = ';grid-template-rows:24px ' + rows.join(' ') + ' 14px';
+    }
+    html += '<div class="week" style="--lanes:' + shown + rowsStyle + '">' + cells + bars + more + '</div>';
   }
   document.getElementById('grid').innerHTML = html;
   renderDetail(evs);
