@@ -74,9 +74,8 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 .month { border: 1.5px solid var(--maroon); border-radius: 12px; overflow: hidden; background: var(--paper); }
 .week {
   --lanes: 3;
-  --hlanes: 0;
   display: grid; grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: 24px repeat(var(--hlanes), 17px) repeat(var(--lanes), 17px) 14px;
+  grid-template-rows: 24px repeat(var(--lanes), 17px) 14px;
   row-gap: 2px; padding-bottom: 3px;
   border-top: 1px solid var(--line); position: relative;
 }
@@ -96,9 +95,7 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 .bar.tbc { background: transparent; color: var(--maroon); border: 1.5px dashed var(--c); line-height: 14px; }
 .s-c.tbc, .s-n.tbc { border-color: var(--maroon); }
 .bar.lead::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 1px; background: currentColor; transform: rotate(45deg); vertical-align: 1px; }
-.more { z-index: 1; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--muted); padding: 0 6px; text-align: center; pointer-events: none; }
-.chk { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
-.chk input { width: 16px; height: 16px; accent-color: var(--maroon); }
+.more { z-index: 1; text-align: center; font-size: 12px; font-weight: 700; line-height: 14px; letter-spacing: 2px; color: var(--muted); pointer-events: none; }
 
 /* day detail + list */
 .panel { margin-top: 16px; background: var(--paper); border: 1.5px solid var(--maroon); border-radius: 12px; padding: 14px 16px; }
@@ -135,7 +132,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .dow { margin: 0 -16px; }
   .month { margin: 0 -16px; border-left: 0; border-right: 0; border-radius: 0; }
   /* event names get up to 2 lines inside each bar */
-  .week { grid-template-rows: 24px repeat(var(--hlanes), 15px) repeat(var(--lanes), 26px) 14px; }
+  .week { grid-template-rows: 24px repeat(var(--lanes), 26px) 14px; }
   .bar { display: flex; align-items: center; margin: 0 1px; padding: 1px 3px; font-size: 10px; line-height: 12px; white-space: normal; text-overflow: clip; }
   .bar.cl { margin-left: 0; }
   .bar.cr { margin-right: 0; }
@@ -143,14 +140,11 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .bar.lead { position: relative; padding-left: 12px; }
   .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
-  .bar.holiday { padding: 1px 4px; }
-  .bar.holiday .bt { -webkit-line-clamp: 1; line-height: 13px; }
 }
 @media (min-width: 700px) {
-  .week { --lanes: 4; grid-template-rows: 28px repeat(var(--hlanes), 15px) repeat(var(--lanes), 20px) 16px; }
+  .week { --lanes: 4; grid-template-rows: 28px repeat(var(--lanes), 20px) 16px; }
   .bar { font-size: 12px; line-height: 20px; }
   .bar.tbc { line-height: 17px; }
-  .bar.holiday { font-size: 11px; line-height: 15px; }
   .cell { font-size: 13px; padding: 4px 8px; }
   .entry { grid-template-columns: 120px 1fr; }
   .wordmark { font-size: 28px; }
@@ -173,7 +167,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   <section class="controls" aria-label="Filters">
     <div class="row"><span class="lbl">Who for</span><div class="seg" id="aud" role="group" aria-label="Audience"></div></div>
     <div class="row"><span class="lbl">Scale</span><span id="scaleChips" class="row"></span></div>
-    <div class="row"><label class="chk"><input type="checkbox" id="showHolidays"><span>Show Holidays</span></label></div>
+    <div class="row"><span class="lbl">Type</span><span id="typeChips" class="row"></span></div>
     <div class="row"><span class="lbl">View</span>
       <div class="seg" id="view" role="group" aria-label="View">
         <button data-v="month" aria-pressed="true">Month</button>
@@ -222,13 +216,15 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAY_MS = 86400000;
 const CACHE_KEY = 'ympact_cal_last_good';
+// Types switched off when the page first loads. Tap the chip to show them.
+const DEFAULT_OFF_TYPES = ['Holidays'];
 
 /* ======= STATE ======= */
 const state = {
   events: [], generated: '',
   y: 2027, m: 0, sel: null,
   scales: new Set(SCALES.map(function (s) { return s.key; })),
-  showHolidays: false,
+  types: new Set(), allTypes: [],
   aud: 'all', view: 'month'
 };
 
@@ -259,16 +255,19 @@ function esc(s) {
   });
 }
 
-// Adds an invisible hyphen point inside long words, so a narrow phone column breaks "Leader-ship" and not "Leaders/hip".
+// Adds an invisible hyphen point inside long words, so a narrow phone column shows "Leader-" then "ship"
+// and not "Leaders" then "hip". The hyphen only appears when the word really has to break.
 function softHyph(text) {
-  const SUF = ['ship', 'sary', 'ping', 'ment', 'ness', 'tion', 'tines', 'ing'];
+  const SHY = '­';
+  const ENDINGS = ['ship', 'sary', 'ping', 'nity', 'tines', 'mas', 'try', 'over'];
   return String(text).split(' ').map(function (w) {
+    if (/^Children/.test(w)) return 'Chil' + SHY + w.slice(4);
     const core = w.replace(/[^A-Za-z]+$/, '');
-    if (core.length < 10) return w;
+    if (core.length < 9) return w;
     const lc = core.toLowerCase();
-    for (let i = 0; i < SUF.length; i++) {
-      const at = core.length - SUF[i].length;
-      if (at >= 4 && lc.slice(at) === SUF[i]) return core.slice(0, at) + '­' + core.slice(at) + w.slice(core.length);
+    for (let i = 0; i < ENDINGS.length; i++) {
+      const at = core.length - ENDINGS[i].length;
+      if (at >= 4 && lc.slice(at) === ENDINGS[i]) return core.slice(0, at) + SHY + core.slice(at) + w.slice(core.length);
     }
     return w;
   }).join(' ');
@@ -315,7 +314,7 @@ function normalise(raw) {
 function visible() {
   return state.events.filter(function (ev) {
     if (!state.scales.has(ev.scale)) return false;
-    if (ev.type === 'Holidays' && !state.showHolidays) return false;
+    if (!state.types.has(ev.type)) return false;
     if (state.aud === 'youth' && ev.lead) return false;
     if (state.aud === 'leaders' && !ev.lead) return false;
     return true;
@@ -368,67 +367,45 @@ function renderMonth() {
   const weeks = Math.ceil((lead + dim) / 7);
   const today = todayDay();
   const WIDE = !!(window.matchMedia && window.matchMedia('(min-width: 700px)').matches);
-  const MAXL = WIDE ? 4 : 2;
-  const HMAXL = 2; // holidays get their own thin lanes, stacked above the regular event lanes
-  const hasHolidays = evs.some(function (ev) { return ev.type === 'Holidays'; });
-  const hlanes = hasHolidays ? HMAXL : 0;
+  const MAXL = WIDE ? 4 : 3;
   let html = '';
 
-  function makeSegs(list, w0) {
-    return list.filter(function (ev) { return ev.e >= w0 && ev.s <= w0 + 6; })
+  for (let w = 0; w < weeks; w++) {
+    const w0 = gridStart + w * 7;
+    const segs = evs.filter(function (ev) { return ev.e >= w0 && ev.s <= w0 + 6; })
       .sort(function (a, b) { return a.s - b.s || b.span - a.span || a.title.localeCompare(b.title); })
       .map(function (ev) {
         return { ev: ev, c1: Math.max(ev.s, w0) - w0, c2: Math.min(ev.e, w0 + 6) - w0 };
       });
-  }
-  function pack(segs, cap, hidden) {
     const laneEnds = [];
     segs.forEach(function (sg) {
       let l = 0;
       while (laneEnds[l] !== undefined && laneEnds[l] >= sg.c1) l++;
+      laneEnds[l] = sg.c2;
       sg.lane = l;
-      if (l >= cap) { for (let c = sg.c1; c <= sg.c2; c++) hidden[c]++; }
-      else laneEnds[l] = sg.c2;
     });
-  }
-
-  for (let w = 0; w < weeks; w++) {
-    const w0 = gridStart + w * 7;
-    const holidayEvs = evs.filter(function (ev) { return ev.type === 'Holidays'; });
-    const otherEvs = evs.filter(function (ev) { return ev.type !== 'Holidays'; });
-    // Holidays show weekdays only: clip each week's segment to Mon-Fri (columns 1-5), drop weekend-only slivers.
-    const hSegs = makeSegs(holidayEvs, w0)
-      .map(function (sg) { return { ev: sg.ev, c1: Math.max(sg.c1, 1), c2: Math.min(sg.c2, 5) }; })
-      .filter(function (sg) { return sg.c1 <= sg.c2; });
-    const eSegs = makeSegs(otherEvs, w0);
-
+    // Every week has the same fixed height. Events that do not fit are replaced by a row of dots.
+    const shown = MAXL;
     const hidden = [0, 0, 0, 0, 0, 0, 0];
-    pack(hSegs, hlanes, hidden);
-    pack(eSegs, MAXL, hidden);
-
     let bars = '';
-    hSegs.forEach(function (sg) {
-      if (sg.lane >= hlanes) return;
-      const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
-      const cls = 'bar holiday ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') +
-        (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
-      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
-    });
-    eSegs.forEach(function (sg) {
-      if (sg.lane >= MAXL) return;
+    segs.forEach(function (sg) {
+      if (sg.lane >= MAXL) {
+        for (let c = sg.c1; c <= sg.c2; c++) hidden[c]++;
+        return;
+      }
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
       const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.lead ? ' lead' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
-      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2 + hlanes) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
+      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
     });
     let cells = '', more = '';
     for (let c = 0; c < 7; c++) {
       const day = w0 + c, p = parts(day);
       const cls = 'cell' + (p.m !== state.m ? ' out' : '') + (day === today ? ' today' : '') + (day === state.sel ? ' sel' : '');
       cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
-      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (hlanes + MAXL + 2) + '" aria-label="' + hidden[c] + ' more">&bull;&bull;&bull;</div>';
+      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (shown + 2) + '" aria-hidden="true">&bull;&bull;&bull;</div>';
     }
-    html += '<div class="week" style="--lanes:' + MAXL + ';--hlanes:' + hlanes + '">' + cells + bars + more + '</div>';
+    html += '<div class="week" style="--lanes:' + shown + '">' + cells + bars + more + '</div>';
   }
   document.getElementById('grid').innerHTML = html;
   renderDetail(evs);
@@ -484,7 +461,9 @@ function renderControls() {
       '"><span class="dot" style="background:var(--c)"></span>' + esc(s.label) + '</button>';
   }).join('');
 
-  document.getElementById('showHolidays').checked = state.showHolidays;
+  document.getElementById('typeChips').innerHTML = state.allTypes.map(function (t) {
+    return '<button class="chip" data-type="' + esc(t) + '" aria-pressed="' + state.types.has(t) + '">' + esc(t) + '</button>';
+  }).join('');
 
   document.querySelectorAll('#view button').forEach(function (b) {
     b.setAttribute('aria-pressed', String(b.dataset.v === state.view));
@@ -518,8 +497,10 @@ function bind() {
     const k = b.dataset.scale;
     state.scales.has(k) ? state.scales.delete(k) : state.scales.add(k); render();
   });
-  document.getElementById('showHolidays').addEventListener('change', function (e) {
-    state.showHolidays = e.target.checked; render();
+  document.getElementById('typeChips').addEventListener('click', function (e) {
+    const b = e.target.closest('button'); if (!b) return;
+    const k = b.dataset.type;
+    state.types.has(k) ? state.types.delete(k) : state.types.add(k); render();
   });
   document.getElementById('view').addEventListener('click', function (e) {
     const b = e.target.closest('button'); if (!b) return;
@@ -560,6 +541,8 @@ function goDefault() {
 function setData(feed) {
   state.events = normalise(feed.events);
   state.generated = feed.generated || '';
+  state.allTypes = Array.from(new Set(state.events.map(function (e) { return e.type; }))).sort();
+  state.types = new Set(state.allTypes.filter(function (t) { return DEFAULT_OFF_TYPES.indexOf(t) === -1; }));
   goDefault();
   if (state.generated) {
     const g = new Date(state.generated);
