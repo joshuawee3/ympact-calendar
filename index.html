@@ -23,7 +23,7 @@
   --body: "Kritik", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--cream); color: var(--maroon);
@@ -131,9 +131,16 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 @media (max-width: 699px) {
   .dow { margin: 0 -16px; }
   .month { margin: 0 -16px; border-left: 0; border-right: 0; border-radius: 0; }
-  .bar { font-size: 10px; }
+  /* event names get up to 2 lines inside each bar */
+  .week { grid-template-rows: 24px repeat(var(--lanes), 26px) 14px; }
+  .bar { display: flex; align-items: center; margin: 0 1px; padding: 1px 3px; font-size: 10px; line-height: 12px; white-space: normal; text-overflow: clip; }
+  .bar.cl { margin-left: 0; }
+  .bar.cr { margin-right: 0; }
+  .bar.tbc { padding: 0 2px; line-height: 11px; }
+  .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .bar.lead { position: relative; padding-left: 12px; }
+  .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
 }
-  
 @media (min-width: 700px) {
   .week { --lanes: 4; grid-template-rows: 28px repeat(var(--lanes), 20px) 16px; }
   .bar { font-size: 12px; line-height: 20px; }
@@ -190,10 +197,11 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   <footer id="stamp"></footer>
 </main>
 
+<script src="config.js"></script>
 <script>
 /* ======= SETTINGS ======= */
-// Paste your Apps Script web app URL between the quotes. Leave empty to use the sample data.json.
-const FEED_URL = 'https://script.google.com/macros/s/AKfycbwwQBonk4NI24OT-8M2aR5Ez10_-qRUWrh0CWiXp9UbhUeT4FmRwSRAZXAjjhMhml_8tQ/exec';
+// The feed link now lives in a separate file called config.js, so this page can be replaced without re-pasting it.
+const FEED_URL = (window.YM && window.YM.feedUrl) || '';
 
 /* ======= CONSTANTS ======= */
 const SCALES = [
@@ -208,6 +216,8 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAY_MS = 86400000;
 const CACHE_KEY = 'ympact_cal_last_good';
+// Types switched off when the page first loads. Tap the chip to show them.
+const DEFAULT_OFF_TYPES = ['Holidays'];
 
 /* ======= STATE ======= */
 const state = {
@@ -243,6 +253,21 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
+}
+
+// Adds an invisible hyphen point inside long words, so a narrow phone column breaks "Leader-ship" and not "Leaders/hip".
+function softHyph(text) {
+  const SUF = ['ship', 'sary', 'ping', 'ment', 'ness', 'tion', 'tines', 'ing'];
+  return String(text).split(' ').map(function (w) {
+    const core = w.replace(/[^A-Za-z]+$/, '');
+    if (core.length < 10) return w;
+    const lc = core.toLowerCase();
+    for (let i = 0; i < SUF.length; i++) {
+      const at = core.length - SUF[i].length;
+      if (at >= 4 && lc.slice(at) === SUF[i]) return core.slice(0, at) + '­' + core.slice(at) + w.slice(core.length);
+    }
+    return w;
+  }).join(' ');
 }
 
 /* ======= TIME HELPERS ======= */
@@ -338,7 +363,8 @@ function renderMonth() {
   const gridStart = first - lead;
   const weeks = Math.ceil((lead + dim) / 7);
   const today = todayDay();
-  const MAXL = window.matchMedia && window.matchMedia('(min-width: 700px)').matches ? 4 : 3;
+  const WIDE = !!(window.matchMedia && window.matchMedia('(min-width: 700px)').matches);
+  const MAXL = WIDE ? 4 : 2;
   let html = '';
 
   for (let w = 0; w < weeks; w++) {
@@ -355,6 +381,7 @@ function renderMonth() {
       laneEnds[l] = sg.c2;
       sg.lane = l;
     });
+    const shown = MAXL;   // rows per week stay fixed: 2 on phones, 4 on wider screens. Extra events show as "+N".
     const hidden = [0, 0, 0, 0, 0, 0, 0];
     let bars = '';
     segs.forEach(function (sg) {
@@ -365,16 +392,16 @@ function renderMonth() {
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
       const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.lead ? ' lead' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
-      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '">' + esc(ev.title) + '</div>';
+      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
     });
     let cells = '', more = '';
     for (let c = 0; c < 7; c++) {
       const day = w0 + c, p = parts(day);
       const cls = 'cell' + (p.m !== state.m ? ' out' : '') + (day === today ? ' today' : '') + (day === state.sel ? ' sel' : '');
       cells += '<button class="' + cls + '" data-day="' + day + '" style="grid-column:' + (c + 1) + '" aria-label="' + esc(longDate(day)) + '"><span>' + p.d + '</span></button>';
-      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (MAXL + 2) + '">+' + hidden[c] + ' more</div>';
+      if (hidden[c]) more += '<div class="more" style="grid-column:' + (c + 1) + ';grid-row:' + (shown + 2) + '">+' + hidden[c] + (WIDE ? ' more' : '') + '</div>';
     }
-    html += '<div class="week" style="--lanes:' + MAXL + '">' + cells + bars + more + '</div>';
+    html += '<div class="week" style="--lanes:' + shown + '">' + cells + bars + more + '</div>';
   }
   document.getElementById('grid').innerHTML = html;
   renderDetail(evs);
@@ -511,7 +538,7 @@ function setData(feed) {
   state.events = normalise(feed.events);
   state.generated = feed.generated || '';
   state.allTypes = Array.from(new Set(state.events.map(function (e) { return e.type; }))).sort();
-  state.types = new Set(state.allTypes);
+  state.types = new Set(state.allTypes.filter(function (t) { return DEFAULT_OFF_TYPES.indexOf(t) === -1; }));
   goDefault();
   if (state.generated) {
     const g = new Date(state.generated);
