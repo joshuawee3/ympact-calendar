@@ -126,6 +126,13 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 .err { background: var(--paper); border: 1.5px solid var(--orange); border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
 
+/* phones: let the calendar run edge to edge, no side borders or gutters */
+@media (max-width: 699px) {
+  .dow { margin: 0 -16px; }
+  .month { margin: 0 -16px; border-left: 0; border-right: 0; border-radius: 0; }
+  .bar { font-size: 10px; }
+}
+  
 @media (min-width: 700px) {
   .week { --lanes: 4; grid-template-rows: 28px repeat(var(--lanes), 20px) 16px; }
   .bar { font-size: 12px; line-height: 20px; }
