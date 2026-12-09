@@ -57,6 +57,8 @@ header .seg { border-color: var(--cream); }
 header .seg button { color: var(--cream); }
 header .seg button[aria-pressed="true"] { background: var(--cream); color: var(--maroon); }
 header .seg button:focus-visible { outline-color: var(--yellow); }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 6px; }
+.keyrow { margin-top: 14px; }
 .key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding-right: 10px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
@@ -70,7 +72,7 @@ header .seg button:focus-visible { outline-color: var(--yellow); }
 .s-n { --c: var(--sand);   --t: var(--maroon); }
 
 /* month nav */
-.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 10px; }
 .nav h2 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 24px; }
 .nav .btns { display: flex; gap: 6px; }
 .nav button { border: 1.5px solid var(--maroon); background: transparent; border-radius: 8px; padding: 5px 11px; }
@@ -177,12 +179,6 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 </header>
 
 <main class="wrap">
-  <section class="controls" aria-label="Filters">
-    <div class="row"><label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label></div>
-    <div class="row"><label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label></div>
-    <div class="row"><span class="lbl">Scale</span><span id="scaleKey" class="row"></span></div>
-  </section>
-
   <div class="nav">
     <h2 id="monthTitle"></h2>
     <div class="btns">
@@ -192,13 +188,20 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
     </div>
   </div>
 
+  <div class="toggles">
+    <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label>
+    <label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label>
+  </div>
+
   <div id="status"></div>
   <div id="monthView">
     <div class="dow" aria-hidden="true"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
     <div class="month" id="grid"></div>
+    <div class="row keyrow" id="keyM"></div>
     <div class="panel" id="detail" aria-live="polite"></div>
   </div>
   <div id="listView" class="list" hidden></div>
+  <div class="row keyrow" id="keyL" hidden></div>
 
   <div class="legend" id="legend"></div>
   <footer id="stamp"></footer>
@@ -515,9 +518,11 @@ function renderControls() {
   document.getElementById('showLead').checked = state.showLeaders;
   document.getElementById('showHol').checked = state.showHolidays;
 
-  document.getElementById('scaleKey').innerHTML = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
+  const keyHtml = '<span class="lbl">Scale</span>' + SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
     return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
   }).join('');
+  document.getElementById('keyM').innerHTML = keyHtml;
+  document.getElementById('keyL').innerHTML = keyHtml;
 
   document.querySelectorAll('#view button').forEach(function (b) {
     b.setAttribute('aria-pressed', String(b.dataset.v === state.view));
@@ -536,6 +541,7 @@ function render() {
   document.getElementById('monthTitle').textContent = title;
   document.getElementById('monthView').hidden = state.view !== 'month';
   document.getElementById('listView').hidden = state.view !== 'list';
+  document.getElementById('keyL').hidden = state.view !== 'list';
   renderControls();
   if (state.view === 'month') renderMonth(); else renderList();
 }
