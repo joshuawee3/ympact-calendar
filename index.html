@@ -172,8 +172,8 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 <main class="wrap">
   <section class="controls" aria-label="Filters">
     <div class="row"><label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label></div>
+    <div class="row"><label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label></div>
     <div class="row"><span class="lbl">Scale</span><span id="scaleChips" class="row"></span></div>
-    <div class="row"><span class="lbl">Type</span><span id="typeChips" class="row"></span></div>
     <div class="row"><span class="lbl">View</span>
       <div class="seg" id="view" role="group" aria-label="View">
         <button data-v="month" aria-pressed="true">Month</button>
@@ -222,15 +222,13 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAY_MS = 86400000;
 const CACHE_KEY = 'ympact_cal_last_good';
-// Types switched off when the page first loads. Tap the chip to show them.
-const DEFAULT_OFF_TYPES = ['Holidays'];
 
 /* ======= STATE ======= */
 const state = {
   events: [], generated: '',
   y: 2027, m: 0, sel: null,
   scales: new Set(SCALES.map(function (s) { return s.key; })),
-  types: new Set(), allTypes: [],
+  showHolidays: false,  // Holidays are hidden until the box is ticked
   showLeaders: false,   // "Leaders Only" events (only leaders may attend) are hidden until the box is ticked
   view: 'month'
 };
@@ -321,7 +319,7 @@ function normalise(raw) {
 function visible() {
   return state.events.filter(function (ev) {
     if (!state.scales.has(ev.scale)) return false;
-    if (!state.types.has(ev.type)) return false;
+    if (ev.type === 'Holidays' && !state.showHolidays) return false;
     if (ev.lead && !state.showLeaders) return false;
     return true;
   });
@@ -511,14 +509,11 @@ function renderList() {
 /* ======= RENDER: CONTROLS ======= */
 function renderControls() {
   document.getElementById('showLead').checked = state.showLeaders;
+  document.getElementById('showHol').checked = state.showHolidays;
 
   document.getElementById('scaleChips').innerHTML = SCALES.map(function (s) {
     return '<button class="chip ' + s.cls + '" data-scale="' + esc(s.key) + '" aria-pressed="' + state.scales.has(s.key) +
       '"><span class="dot" style="background:var(--c)"></span>' + esc(s.label) + '</button>';
-  }).join('');
-
-  document.getElementById('typeChips').innerHTML = state.allTypes.map(function (t) {
-    return '<button class="chip" data-type="' + esc(t) + '" aria-pressed="' + state.types.has(t) + '">' + esc(t) + '</button>';
   }).join('');
 
   document.querySelectorAll('#view button').forEach(function (b) {
@@ -552,10 +547,8 @@ function bind() {
     const k = b.dataset.scale;
     state.scales.has(k) ? state.scales.delete(k) : state.scales.add(k); render();
   });
-  document.getElementById('typeChips').addEventListener('click', function (e) {
-    const b = e.target.closest('button'); if (!b) return;
-    const k = b.dataset.type;
-    state.types.has(k) ? state.types.delete(k) : state.types.add(k); render();
+  document.getElementById('showHol').addEventListener('change', function (e) {
+    state.showHolidays = e.target.checked; render();
   });
   document.getElementById('view').addEventListener('click', function (e) {
     const b = e.target.closest('button'); if (!b) return;
@@ -596,8 +589,6 @@ function goDefault() {
 function setData(feed) {
   state.events = normalise(feed.events);
   state.generated = feed.generated || '';
-  state.allTypes = Array.from(new Set(state.events.map(function (e) { return e.type; }))).sort();
-  state.types = new Set(state.allTypes.filter(function (t) { return DEFAULT_OFF_TYPES.indexOf(t) === -1; }));
   goDefault();
   if (state.generated) {
     const g = new Date(state.generated);
