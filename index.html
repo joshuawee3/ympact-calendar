@@ -53,6 +53,10 @@ header h1 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 15
 .seg { display: inline-flex; border: 1.5px solid var(--maroon); border-radius: 999px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 4px 12px; font-size: 13px; }
 .seg button[aria-pressed="true"] { background: var(--maroon); color: var(--cream); }
+header .seg { border-color: var(--cream); }
+header .seg button { color: var(--cream); }
+header .seg button[aria-pressed="true"] { background: var(--cream); color: var(--maroon); }
+header .seg button:focus-visible { outline-color: var(--yellow); }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
 .check input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
@@ -163,9 +167,11 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 <body>
 <header>
   <div class="wrap">
-    <img class="logo" src="logo.svg" alt="YMPACT"
-         onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'wordmark',textContent:'YMPACT'}))">
-    <h1>Calendar 2027</h1>
+    <div class="seg" id="view" role="group" aria-label="View">
+      <button data-v="month" aria-pressed="true">Month</button>
+      <button data-v="list" aria-pressed="false">List</button>
+    </div>
+    <h1>YMPACT Calendar 2027</h1>
   </div>
 </header>
 
@@ -174,12 +180,6 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
     <div class="row"><label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label></div>
     <div class="row"><label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label></div>
     <div class="row"><span class="lbl">Scale</span><span id="scaleChips" class="row"></span></div>
-    <div class="row"><span class="lbl">View</span>
-      <div class="seg" id="view" role="group" aria-label="View">
-        <button data-v="month" aria-pressed="true">Month</button>
-        <button data-v="list" aria-pressed="false">List</button>
-      </div>
-    </div>
   </section>
 
   <div class="nav">
