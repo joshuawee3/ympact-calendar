@@ -57,6 +57,7 @@ header .seg { border-color: var(--cream); }
 header .seg button { color: var(--cream); }
 header .seg button[aria-pressed="true"] { background: var(--cream); color: var(--maroon); }
 header .seg button:focus-visible { outline-color: var(--yellow); }
+.key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding-right: 10px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
 .check input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
@@ -179,7 +180,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   <section class="controls" aria-label="Filters">
     <div class="row"><label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label></div>
     <div class="row"><label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label></div>
-    <div class="row"><span class="lbl">Scale</span><span id="scaleChips" class="row"></span></div>
+    <div class="row"><span class="lbl">Scale</span><span id="scaleKey" class="row"></span></div>
   </section>
 
   <div class="nav">
@@ -210,12 +211,16 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
 const FEED_URL = (window.YM && window.YM.feedUrl) || '';
 
 /* ======= CONSTANTS ======= */
+// key = the value in the sheet's Scale column. label = what the webapp shows.
+// Holidays only sets the bar colour. It is never listed in the key or shown as a tag.
 const SCALES = [
-  { key: 'YMPACT-wide',    label: 'YMPACT-wide',     cls: 's-y' },
-  { key: 'Sub-Group Wide', label: 'Sub-Group Wide',  cls: 's-s' },
-  { key: 'Church-wide',    label: 'Church-wide',     cls: 's-c' },
-  { key: 'NA',             label: 'Holidays / other', cls: 's-n' }
+  { key: 'YMPACT',     label: 'YMPACT',     cls: 's-y' },
+  { key: 'Sub-YMPACT', label: 'Sub-YMPACT', cls: 's-s' },
+  { key: 'Church',     label: 'PMC',        cls: 's-c' },
+  { key: 'Holidays',   label: 'Holidays',   cls: 's-n', hidden: true }
 ];
+// Old sheet values still work, in case a phone has a saved copy of the old feed.
+const SCALE_ALIAS = { 'YMPACT-wide': 'YMPACT', 'Sub-Group Wide': 'Sub-YMPACT', 'Church-wide': 'Church', 'NA': 'Holidays' };
 const SCALE_BY_KEY = {};
 SCALES.forEach(function (s) { SCALE_BY_KEY[s.key] = s; });
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -227,7 +232,6 @@ const CACHE_KEY = 'ympact_cal_last_good';
 const state = {
   events: [], generated: '',
   y: 2027, m: 0, sel: null,
-  scales: new Set(SCALES.map(function (s) { return s.key; })),
   showHolidays: false,  // Holidays are hidden until the box is ticked
   showLeaders: false,   // "Leaders Only" events (only leaders may attend) are hidden until the box is ticked
   view: 'month'
@@ -305,8 +309,9 @@ function normalise(raw) {
     if (isNaN(s) || !r.title) return;
     if (isNaN(e) || e < s) e = s;
     const timed = r.timing === 'Timed' && !isNaN(mins(r.startTime));
+    const sk = SCALE_ALIAS[r.scale] || r.scale;
     out.push({
-      id: r.id, title: String(r.title).trim(), scale: SCALE_BY_KEY[r.scale] ? r.scale : 'NA',
+      id: r.id, title: String(r.title).trim(), scale: SCALE_BY_KEY[sk] ? sk : 'Holidays',
       type: String(r.type || 'Event').trim(), lead: r.leadership === 'Y',
       kind: timed ? 'timed' : (r.timing === 'Time TBC' ? 'tbc' : 'allday'),
       st: r.startTime || '', et: !isNaN(mins(r.endTime)) ? r.endTime : '',
@@ -318,7 +323,6 @@ function normalise(raw) {
 
 function visible() {
   return state.events.filter(function (ev) {
-    if (!state.scales.has(ev.scale)) return false;
     if (ev.type === 'Holidays' && !state.showHolidays) return false;
     if (ev.lead && !state.showLeaders) return false;
     return true;
@@ -355,7 +359,7 @@ function entryHtml(ev, day, plain) {
   return '<div class="entry ' + sc.cls + (p.text ? '' : ' nowhen') + '">' +
     '<div class="when' + (p.tbc ? ' tbc' : '') + '">' + esc(p.text) + '</div>' +
     '<div class="what"><div class="title"><i></i><span>' + esc(ev.title) + '</span></div>' +
-    '<div class="tags"><span class="tag">' + esc(sc.label) + '</span><span class="tag">' + esc(ev.type) + '</span>' +
+    '<div class="tags">' + (sc.hidden ? '' : '<span class="tag">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (ev.lead ? '<span class="tag lead">Leaders only</span>' : '') +
     (ev.kind === 'tbc' ? '<span class="tag tbc">Time TBC</span>' : '') + range + '</div>' +
     (ev.desc ? '<div class="desc">' + esc(ev.desc) + '</div>' : '') + '</div></div>';
@@ -511,9 +515,8 @@ function renderControls() {
   document.getElementById('showLead').checked = state.showLeaders;
   document.getElementById('showHol').checked = state.showHolidays;
 
-  document.getElementById('scaleChips').innerHTML = SCALES.map(function (s) {
-    return '<button class="chip ' + s.cls + '" data-scale="' + esc(s.key) + '" aria-pressed="' + state.scales.has(s.key) +
-      '"><span class="dot" style="background:var(--c)"></span>' + esc(s.label) + '</button>';
+  document.getElementById('scaleKey').innerHTML = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
+    return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
   }).join('');
 
   document.querySelectorAll('#view button').forEach(function (b) {
@@ -523,7 +526,7 @@ function renderControls() {
 
 function renderLegend() {
   document.getElementById('legend').innerHTML =
-    SCALES.map(function (s) { return '<span class="' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>'; }).join('') +
+    SCALES.filter(function (s) { return !s.hidden; }).map(function (s) { return '<span class="' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>'; }).join('') +
     '<span><i class="sw dash"></i>Dashed outline = time TBC</span>' +
     '<span><b style="display:inline-block;width:7px;height:7px;background:var(--maroon);transform:rotate(45deg)"></b>Diamond = leaders only</span>';
 }
@@ -541,11 +544,6 @@ function render() {
 function bind() {
   document.getElementById('showLead').addEventListener('change', function (e) {
     state.showLeaders = e.target.checked; render();
-  });
-  document.getElementById('scaleChips').addEventListener('click', function (e) {
-    const b = e.target.closest('button'); if (!b) return;
-    const k = b.dataset.scale;
-    state.scales.has(k) ? state.scales.delete(k) : state.scales.add(k); render();
   });
   document.getElementById('showHol').addEventListener('change', function (e) {
     state.showHolidays = e.target.checked; render();
