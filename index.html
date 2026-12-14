@@ -57,7 +57,7 @@ header .seg { border-color: var(--cream); }
 header .seg button { color: var(--cream); }
 header .seg button[aria-pressed="true"] { background: var(--cream); color: var(--maroon); }
 header .seg button:focus-visible { outline-color: var(--yellow); }
-.toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 0 0 6px; }
+.toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 12px 0 0; }
 .keyrow { margin-top: 14px; justify-content: center; gap: 6px 16px; }
 .key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .dia { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 1px; background: var(--maroon); transform: rotate(45deg); margin: 0 2px; }
@@ -189,20 +189,20 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
     </div>
   </div>
 
-  <div class="toggles">
-    <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><i class="dia" aria-hidden="true"></i><span>Show Leaders-Only Events</span></label>
-    <label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label>
-  </div>
-
   <div id="status"></div>
   <div id="monthView">
     <div class="dow" aria-hidden="true"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
     <div class="month" id="grid"></div>
-    <div class="row keyrow" id="keyM"></div>
+    <div id="keyBox">
+      <div class="row keyrow" id="keyRow"></div>
+      <div class="toggles">
+        <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><i class="dia" aria-hidden="true"></i><span>Show Leaders-Only Events</span></label>
+        <label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label>
+      </div>
+    </div>
     <div class="panel" id="detail" aria-live="polite"></div>
   </div>
   <div id="listView" class="list" hidden></div>
-  <div class="row keyrow" id="keyL" hidden></div>
 
   <div class="legend" id="legend"></div>
   <footer id="stamp"></footer>
@@ -333,11 +333,11 @@ function visible() {
   });
 }
 
-// Sort rank inside one day: timed by start time, then all-day, then time TBC.
+// Sort rank inside one day: full-day first, then timed by start time, then time TBC.
 function rank(ev, day) {
-  if (ev.kind === 'timed' && day === ev.s) return mins(ev.st);
   if (ev.kind === 'tbc') return 3000;
-  return 2000;
+  if (ev.kind === 'timed' && day === ev.s) return 1000 + mins(ev.st);
+  return 0;   // full-day events, and the middle or last days of a multi-day timed event
 }
 function byDay(ev1, ev2, day) {
   return rank(ev1, day) - rank(ev2, day) || ev1.title.localeCompare(ev2.title);
@@ -365,7 +365,7 @@ function entryHtml(ev, day, plain) {
     '<div class="what"><div class="title"><i></i><span>' + esc(ev.title) + '</span></div>' +
     '<div class="tags">' + (sc.hidden ? '' : '<span class="tag">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (ev.lead ? '<span class="tag lead">Leaders only</span>' : '') +
-    (ev.kind === 'tbc' ? '<span class="tag tbc">Time TBC</span>' : '') + range + '</div>' +
+    (plain ? range : '') + '</div>' +
     (ev.desc ? '<div class="desc">' + esc(ev.desc) + '</div>' : '') + '</div></div>';
 }
 
@@ -522,8 +522,7 @@ function renderControls() {
   const keyHtml = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
     return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
   }).join('');
-  document.getElementById('keyM').innerHTML = keyHtml;
-  document.getElementById('keyL').innerHTML = keyHtml;
+  document.getElementById('keyRow').innerHTML = keyHtml;
 
   document.querySelectorAll('#view button').forEach(function (b) {
     b.setAttribute('aria-pressed', String(b.dataset.v === state.view));
@@ -542,7 +541,10 @@ function render() {
   document.getElementById('monthTitle').textContent = title;
   document.getElementById('monthView').hidden = state.view !== 'month';
   document.getElementById('listView').hidden = state.view !== 'list';
-  document.getElementById('keyL').hidden = state.view !== 'list';
+  // The key + checkboxes sit just under the month grid, or just under the list.
+  const box = document.getElementById('keyBox');
+  const anchor = document.getElementById(state.view === 'list' ? 'listView' : 'grid');
+  if (box.previousElementSibling !== anchor) anchor.parentNode.insertBefore(box, anchor.nextSibling);
   renderControls();
   if (state.view === 'month') renderMonth(); else renderList();
 }
