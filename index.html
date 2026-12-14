@@ -251,8 +251,10 @@ function parts(day) {
   const d = new Date(day * DAY_MS);
   return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() };
 }
+// Real time = the phone's clock plus a correction learnt from the live feed (0 when the phone is right).
+let clockOffset = 0;
 function todayDay() {
-  return Math.floor((Date.now() + 8 * 3600000) / DAY_MS);
+  return Math.floor((Date.now() + clockOffset + 8 * 3600000) / DAY_MS);
 }
 function longDate(day) {
   const p = parts(day);
@@ -479,7 +481,7 @@ function mobileWeek(w0, segs) {
 function renderDetail(evs) {
   const box = document.getElementById('detail');
   if (state.sel === null) {
-    box.innerHTML = '<div class="empty">Tap a day to view more event details.</div>';
+    box.innerHTML = '<div class="empty">Tap a day to view more event details</div>';
     return;
   }
   const day = state.sel;
@@ -584,12 +586,9 @@ function shift(n) {
 }
 function goDefault() {
   const t = todayDay();
-  const lo = Math.min.apply(null, state.events.map(function (e) { return e.s; }));
-  const hi = Math.max.apply(null, state.events.map(function (e) { return e.e; }));
-  const pick = state.events.length ? Math.max(lo, Math.min(hi, t)) : t;
-  const p = parts(pick);
+  const p = parts(t);
   state.y = p.y; state.m = p.m;
-  state.sel = (pick === t) ? t : null;
+  state.sel = t;
 }
 
 /* ======= LOAD ======= */
@@ -611,6 +610,12 @@ function load() {
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (feed) {
       if (feed.error) throw new Error(feed.error);
+      // The feed says when the server built it. If the phone clock is more than 5 minutes off, trust the server.
+      const serverNow = Date.parse(feed.generated);
+      if (!isNaN(serverNow)) {
+        const gap = serverNow - Date.now();
+        clockOffset = Math.abs(gap) > 300000 ? gap : 0;
+      }
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(feed)); } catch (e) {}
       setData(feed);
       st.innerHTML = FEED_URL ? '' : '<div class="err">Showing sample data. Add your feed link to FEED_URL to go live.</div>';
