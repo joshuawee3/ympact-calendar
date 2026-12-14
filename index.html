@@ -362,7 +362,7 @@ function entryHtml(ev, day, plain) {
   const range = ev.span > 1 ? '<span class="tag">' + esc(shortDate(ev.s)) + ' to ' + esc(shortDate(ev.e)) + '</span>' : '';
   return '<div class="entry ' + sc.cls + (p.text ? '' : ' nowhen') + '">' +
     '<div class="when' + (p.tbc ? ' tbc' : '') + '">' + esc(p.text) + '</div>' +
-    '<div class="what"><div class="title"><i></i><span>' + esc(ev.title) + '</span></div>' +
+    '<div class="what"><div class="title"><i></i>' + (ev.lead ? '<span class="dia" style="margin-top:7px" aria-hidden="true"></span>' : '') + '<span>' + esc(ev.title) + '</span></div>' +
     '<div class="tags">' + (sc.hidden ? '' : '<span class="tag">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (ev.lead ? '<span class="tag lead">Leaders only</span>' : '') +
     (plain ? range : '') + '</div>' +
@@ -495,13 +495,13 @@ function renderList() {
   const first = Date.UTC(state.y, state.m, 1) / DAY_MS;
   const last = Date.UTC(state.y, state.m + 1, 0) / DAY_MS;
   const inMonth = evs.filter(function (ev) { return ev.e >= first && ev.s <= last; });
-  const spanning = inMonth.filter(function (ev) { return ev.type === 'Holidays' || ev.span >= 7; })
+  const spanning = inMonth.filter(function (ev) { return ev.type === 'Holidays'; })
     .sort(function (a, b) { return a.s - b.s || a.title.localeCompare(b.title); });
   const rest = inMonth.filter(function (ev) { return spanning.indexOf(ev) === -1; });
   let html = '';
 
   if (spanning.length) {
-    html += '<section class="day span"><h3>Running this month</h3>' +
+    html += '<section class="day span"><h3>Holidays in this month</h3>' +
       spanning.map(function (ev) { return entryHtml(ev, Math.max(ev.s, first), true); }).join('') + '</section>';
   }
   for (let d = first; d <= last; d++) {
@@ -623,7 +623,7 @@ function load() {
         setData(saved);
         st.innerHTML = '<div class="err">Could not refresh the calendar, so this is the last copy saved on your phone.</div>';
       } else {
-        st.innerHTML = '<div class="err">The calendar could not load. Please try again in a moment.</div>';
+        st.innerHTML = '<div class="err">The calendar could not load, please try again in a moment. If this issue persists, drop me a text at +65 8826 2241 thank you!</div>';
       }
       render();
     });
