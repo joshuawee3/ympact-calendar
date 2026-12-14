@@ -57,9 +57,10 @@ header .seg { border-color: var(--cream); }
 header .seg button { color: var(--cream); }
 header .seg button[aria-pressed="true"] { background: var(--cream); color: var(--maroon); }
 header .seg button:focus-visible { outline-color: var(--yellow); }
-.toggles { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 6px; }
-.keyrow { margin-top: 14px; }
-.key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding-right: 10px; }
+.toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 0 0 6px; }
+.keyrow { margin-top: 14px; justify-content: center; gap: 6px 16px; }
+.key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.dia { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 1px; background: var(--maroon); transform: rotate(45deg); margin: 0 2px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
 .check input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
@@ -189,7 +190,7 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   </div>
 
   <div class="toggles">
-    <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><span>Show Leaders-Only Events</span></label>
+    <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><i class="dia" aria-hidden="true"></i><span>Show Leaders-Only Events</span></label>
     <label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label>
   </div>
 
@@ -518,7 +519,7 @@ function renderControls() {
   document.getElementById('showLead').checked = state.showLeaders;
   document.getElementById('showHol').checked = state.showHolidays;
 
-  const keyHtml = '<span class="lbl">Scale</span>' + SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
+  const keyHtml = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
     return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
   }).join('');
   document.getElementById('keyM').innerHTML = keyHtml;
