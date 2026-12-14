@@ -315,7 +315,7 @@ function normalise(raw) {
     const timed = r.timing === 'Timed' && !isNaN(mins(r.startTime));
     const sk = SCALE_ALIAS[r.scale] || r.scale;
     out.push({
-      id: r.id, title: String(r.title).trim(), scale: SCALE_BY_KEY[sk] ? sk : 'Holidays',
+      id: r.id, title: String(r.title).trim(), acro: String(r.acronym || '').trim(), scale: SCALE_BY_KEY[sk] ? sk : 'Holidays',
       type: String(r.type || 'Event').trim(), lead: r.leadership === 'Y',
       kind: timed ? 'timed' : (r.timing === 'Time TBC' ? 'tbc' : 'allday'),
       st: r.startTime || '', et: !isNaN(mins(r.endTime)) ? r.endTime : '',
@@ -362,7 +362,7 @@ function entryHtml(ev, day, plain) {
   const range = ev.span > 1 ? '<span class="tag">' + esc(shortDate(ev.s)) + ' to ' + esc(shortDate(ev.e)) + '</span>' : '';
   return '<div class="entry ' + sc.cls + (p.text ? '' : ' nowhen') + '">' +
     '<div class="when' + (p.tbc ? ' tbc' : '') + '">' + esc(p.text) + '</div>' +
-    '<div class="what"><div class="title"><i></i>' + (ev.lead ? '<span class="dia" style="margin-top:7px" aria-hidden="true"></span>' : '') + '<span>' + esc(ev.title) + '</span></div>' +
+    '<div class="what"><div class="title"><i></i>' + (ev.lead ? '<span class="dia" style="margin-top:7px" aria-hidden="true"></span>' : '') + '<span>' + esc(ev.title + (ev.acro ? ' (' + ev.acro + ')' : '')) + '</span></div>' +
     '<div class="tags">' + (sc.hidden ? '' : '<span class="tag">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (ev.lead ? '<span class="tag lead">Leaders only</span>' : '') +
     (plain ? range : '') + '</div>' +
@@ -409,7 +409,7 @@ function renderMonth() {
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
       const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.type === 'Holidays' ? ' hol' : '') + (ev.lead ? ' lead' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
-      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
+      bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.acro || ev.title)) + '</span></div>';
     });
     let cells = '', more = '';
     for (let c = 0; c < 7; c++) {
@@ -471,7 +471,7 @@ function mobileWeek(w0, segs) {
     const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
     const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (isHol(sg) ? ' hol' : '') + (ev.lead ? ' lead' : '') +
       (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
-    bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.row + 2) + '/span ' + sg.h + '"><span class="bt">' + esc(softHyph(ev.title)) + '</span></div>';
+    bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.row + 2) + '/span ' + sg.h + '"><span class="bt">' + esc(softHyph(ev.acro || ev.title)) + '</span></div>';
   });
   return '<div class="week">' + cells + bars + more + '</div>';
 }
