@@ -622,7 +622,7 @@ function load() {
       try { saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
       if (saved) {
         setData(saved);
-        st.innerHTML = '<div class="err">Could not refresh the calendar, so this is the last copy saved on your phone.</div>';
+        st.innerHTML = '<div class="err">Could not refresh the calendar, so this is the last copy saved on your phone. If this issue persists, drop me a text at +65 8826 2241 thank you!</div>';
       } else {
         st.innerHTML = '<div class="err">The calendar could not load, please try again in a moment. If this issue persists, drop me a text at +65 8826 2241 thank you!</div>';
       }
