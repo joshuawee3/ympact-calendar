@@ -71,6 +71,7 @@ header .seg button:focus-visible { outline-color: var(--yellow); }
 .s-s { --c: var(--yellow); --t: var(--maroon); }
 .s-c { --c: var(--maroon); --t: var(--cream); }
 .s-n { --c: var(--sand);   --t: var(--maroon); }
+.s-l { --c: #1F6F78;       --t: var(--cream); }
 
 /* month nav */
 .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 10px; }
@@ -122,7 +123,7 @@ header .seg button:focus-visible { outline-color: var(--yellow); }
 .title i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-top: 6px; border: 1.5px solid var(--maroon); }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .tag { font-size: 11px; border: 1px solid var(--maroon); border-radius: 999px; padding: 1px 8px; }
-.tag.lead { background: var(--maroon); color: var(--cream); }
+.tag.lead { background: #1F6F78; color: var(--cream); border-color: #1F6F78; }
 .tag.tbc { border-style: dashed; }
 .desc { margin-top: 4px; font-size: 13px; color: var(--muted); white-space: pre-line; }
 .empty { color: var(--muted); padding: 6px 0; }
@@ -196,7 +197,6 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
     <div id="keyBox">
       <div class="row keyrow" id="keyRow"></div>
       <div class="toggles">
-        <label class="check"><input type="checkbox" id="showLead" autocomplete="off"><i class="dia" aria-hidden="true"></i><span>Show Leaders-Only Events</span></label>
         <label class="check"><input type="checkbox" id="showHol" autocomplete="off"><span>Show Holidays</span></label>
       </div>
     </div>
@@ -217,14 +217,16 @@ const FEED_URL = (window.YM && window.YM.feedUrl) || '';
 /* ======= CONSTANTS ======= */
 // key = the value in the sheet's Scale column. label = what the webapp shows.
 // Holidays only sets the bar colour. It is never listed in the key or shown as a tag.
+// Leaders Only means only leaders may attend. These events are always shown, in their own colour, with a diamond.
 const SCALES = [
-  { key: 'YMPACT',     label: 'YMPACT',     cls: 's-y' },
-  { key: 'Sub-YMPACT', label: 'Sub-YMPACT', cls: 's-s' },
-  { key: 'Church',     label: 'PMC',        cls: 's-c' },
-  { key: 'Holidays',   label: 'Holidays',   cls: 's-n', hidden: true }
+  { key: 'YMPACT-wide',  label: 'YMPACT-wide',  cls: 's-y' },
+  { key: 'Sub-YMPACT',   label: 'Sub-YMPACT',   cls: 's-s' },
+  { key: 'Church',       label: 'PMC',          cls: 's-c' },
+  { key: 'Leaders Only', label: 'Leaders Only', cls: 's-l' },
+  { key: 'Holidays',     label: 'Holidays',     cls: 's-n', hidden: true }
 ];
 // Old sheet values still work, in case a phone has a saved copy of the old feed.
-const SCALE_ALIAS = { 'YMPACT-wide': 'YMPACT', 'Sub-Group Wide': 'Sub-YMPACT', 'Church-wide': 'Church', 'NA': 'Holidays' };
+const SCALE_ALIAS = { 'YMPACT': 'YMPACT-wide', 'Sub-Group Wide': 'Sub-YMPACT', 'Church-wide': 'Church', 'NA': 'Holidays' };
 const SCALE_BY_KEY = {};
 SCALES.forEach(function (s) { SCALE_BY_KEY[s.key] = s; });
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -237,7 +239,6 @@ const state = {
   events: [], generated: '',
   y: 2027, m: 0, sel: null,
   showHolidays: false,  // Holidays are hidden until the box is ticked
-  showLeaders: false,   // "Leaders Only" events (only leaders may attend) are hidden until the box is ticked
   view: 'month'
 };
 
@@ -315,10 +316,11 @@ function normalise(raw) {
     if (isNaN(s) || !r.title) return;
     if (isNaN(e) || e < s) e = s;
     const timed = r.timing === 'Timed' && !isNaN(mins(r.startTime));
-    const sk = SCALE_ALIAS[r.scale] || r.scale;
+    let sk = SCALE_ALIAS[r.scale] || r.scale;
+    if (r.leadership === 'Y') sk = 'Leaders Only';   // an older feed still marks leaders events this way
     out.push({
       id: r.id, title: String(r.title).trim(), acro: String(r.acronym || '').trim(), scale: SCALE_BY_KEY[sk] ? sk : 'Holidays',
-      type: String(r.type || 'Event').trim(), lead: r.leadership === 'Y',
+      type: String(r.type || 'Event').trim(), lead: sk === 'Leaders Only',
       kind: timed ? 'timed' : (r.timing === 'Time TBC' ? 'tbc' : 'allday'),
       st: r.startTime || '', et: !isNaN(mins(r.endTime)) ? r.endTime : '',
       s: s, e: e, span: e - s + 1, desc: r.description || ''
@@ -330,7 +332,6 @@ function normalise(raw) {
 function visible() {
   return state.events.filter(function (ev) {
     if (ev.type === 'Holidays' && !state.showHolidays) return false;
-    if (ev.lead && !state.showLeaders) return false;
     return true;
   });
 }
@@ -365,8 +366,7 @@ function entryHtml(ev, day, plain) {
   return '<div class="entry ' + sc.cls + (p.text ? '' : ' nowhen') + '">' +
     '<div class="when' + (p.tbc ? ' tbc' : '') + '">' + esc(p.text) + '</div>' +
     '<div class="what"><div class="title"><i></i>' + (ev.lead ? '<span class="dia" style="margin-top:7px" aria-hidden="true"></span>' : '') + '<span>' + esc(ev.title + (ev.acro ? ' (' + ev.acro + ')' : '')) + '</span></div>' +
-    '<div class="tags">' + (sc.hidden ? '' : '<span class="tag">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
-    (ev.lead ? '<span class="tag lead">Leaders only</span>' : '') +
+    '<div class="tags">' + (sc.hidden ? '' : '<span class="tag' + (ev.lead ? ' lead' : '') + '">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (plain ? range : '') + '</div>' +
     (ev.desc ? '<div class="desc">' + esc(ev.desc) + '</div>' : '') + '</div></div>';
 }
@@ -518,11 +518,10 @@ function renderList() {
 
 /* ======= RENDER: CONTROLS ======= */
 function renderControls() {
-  document.getElementById('showLead').checked = state.showLeaders;
   document.getElementById('showHol').checked = state.showHolidays;
 
   const keyHtml = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
-    return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
+    return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + (s.key === 'Leaders Only' ? '<i class="dia" aria-hidden="true"></i>' : '') + '</span>';
   }).join('');
   document.getElementById('keyRow').innerHTML = keyHtml;
 
@@ -553,9 +552,6 @@ function render() {
 
 /* ======= EVENTS ======= */
 function bind() {
-  document.getElementById('showLead').addEventListener('change', function (e) {
-    state.showLeaders = e.target.checked; render();
-  });
   document.getElementById('showHol').addEventListener('change', function (e) {
     state.showHolidays = e.target.checked; render();
   });
