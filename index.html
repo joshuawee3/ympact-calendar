@@ -60,7 +60,6 @@ header .seg button:focus-visible { outline-color: var(--yellow); }
 .toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 12px 0 0; }
 .keyrow { margin-top: 14px; justify-content: center; gap: 6px 16px; }
 .key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.dia { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 1px; background: var(--maroon); transform: rotate(45deg); margin: 0 2px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
 .check input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
@@ -106,7 +105,6 @@ header .seg button:focus-visible { outline-color: var(--yellow); }
 .bar.cr { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .bar.tbc { background: transparent; color: var(--maroon); border: 1.5px dashed var(--c); line-height: 14px; }
 .s-c.tbc, .s-n.tbc { border-color: var(--maroon); }
-.bar.lead::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 1px; background: currentColor; transform: rotate(45deg); vertical-align: 1px; }
 .more { z-index: 1; text-align: left; padding-left: 4px; font-size: 12px; font-weight: 700; line-height: 14px; letter-spacing: 2px; color: var(--muted); pointer-events: none; }
 
 /* day detail + list */
@@ -153,8 +151,6 @@ footer { margin-top: 18px; font-size: 12px; color: var(--muted); }
   .bar.tbc.hol { border-width: 1px; line-height: 10px; }
   .bt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .bar.hol .bt { -webkit-line-clamp: 1; }
-  .bar.lead { position: relative; padding-left: 12px; }
-  .bar.lead::before { position: absolute; left: 4px; top: 50%; margin: -3px 0 0 0; }
 }
 @media (min-width: 700px) {
   .week { --lanes: 4; grid-template-rows: 28px repeat(var(--lanes), 20px) 16px; }
@@ -217,7 +213,7 @@ const FEED_URL = (window.YM && window.YM.feedUrl) || '';
 /* ======= CONSTANTS ======= */
 // key = the value in the sheet's Scale column. label = what the webapp shows.
 // Holidays only sets the bar colour. It is never listed in the key or shown as a tag.
-// Leaders Only means only leaders may attend. These events are always shown, in their own colour, with a diamond.
+// Leaders Only means only leaders may attend. These events are always shown, in their own colour.
 const SCALES = [
   { key: 'YMPACT-wide',  label: 'YMPACT-wide',  cls: 's-y' },
   { key: 'Sub-YMPACT',   label: 'Sub-YMPACT',   cls: 's-s' },
@@ -365,7 +361,7 @@ function entryHtml(ev, day, plain) {
   const range = ev.span > 1 ? '<span class="tag">' + esc(shortDate(ev.s)) + ' to ' + esc(shortDate(ev.e)) + '</span>' : '';
   return '<div class="entry ' + sc.cls + (p.text ? '' : ' nowhen') + '">' +
     '<div class="when' + (p.tbc ? ' tbc' : '') + '">' + esc(p.text) + '</div>' +
-    '<div class="what"><div class="title"><i></i>' + (ev.lead ? '<span class="dia" style="margin-top:7px" aria-hidden="true"></span>' : '') + '<span>' + esc(ev.title + (ev.acro ? ' (' + ev.acro + ')' : '')) + '</span></div>' +
+    '<div class="what"><div class="title"><i></i>' + '<span>' + esc(ev.title + (ev.acro ? ' (' + ev.acro + ')' : '')) + '</span></div>' +
     '<div class="tags">' + (sc.hidden ? '' : '<span class="tag' + (ev.lead ? ' lead' : '') + '">' + esc(sc.label) + '</span>') + '<span class="tag">' + esc(ev.type) + '</span>' +
     (plain ? range : '') + '</div>' +
     (ev.desc ? '<div class="desc">' + esc(ev.desc) + '</div>' : '') + '</div></div>';
@@ -409,7 +405,7 @@ function renderMonth() {
         return;
       }
       const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
-      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.type === 'Holidays' ? ' hol' : '') + (ev.lead ? ' lead' : '') +
+      const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (ev.type === 'Holidays' ? ' hol' : '') +
         (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
       bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.lane + 2) + '"><span class="bt">' + esc(softHyph(ev.acro || ev.title)) + '</span></div>';
     });
@@ -471,7 +467,7 @@ function mobileWeek(w0, segs) {
   order.forEach(function (sg) {
     if (sg.row < 0) return;
     const ev = sg.ev, sc = SCALE_BY_KEY[ev.scale];
-    const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (isHol(sg) ? ' hol' : '') + (ev.lead ? ' lead' : '') +
+    const cls = 'bar ' + sc.cls + (ev.kind === 'tbc' ? ' tbc' : '') + (isHol(sg) ? ' hol' : '') +
       (ev.s < w0 + sg.c1 ? ' cl' : '') + (ev.e > w0 + sg.c2 ? ' cr' : '');
     bars += '<div class="' + cls + '" style="grid-column:' + (sg.c1 + 1) + '/' + (sg.c2 + 2) + ';grid-row:' + (sg.row + 2) + '/span ' + sg.h + '"><span class="bt">' + esc(softHyph(ev.acro || ev.title)) + '</span></div>';
   });
@@ -521,7 +517,7 @@ function renderControls() {
   document.getElementById('showHol').checked = state.showHolidays;
 
   const keyHtml = SCALES.filter(function (s) { return !s.hidden; }).map(function (s) {
-    return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + (s.key === 'Leaders Only' ? '<i class="dia" aria-hidden="true"></i>' : '') + '</span>';
+    return '<span class="key ' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>';
   }).join('');
   document.getElementById('keyRow').innerHTML = keyHtml;
 
@@ -533,8 +529,7 @@ function renderControls() {
 function renderLegend() {
   document.getElementById('legend').innerHTML =
     SCALES.filter(function (s) { return !s.hidden; }).map(function (s) { return '<span class="' + s.cls + '"><i class="sw"></i>' + esc(s.label) + '</span>'; }).join('') +
-    '<span><i class="sw dash"></i>Dashed outline = time TBC</span>' +
-    '<span><b style="display:inline-block;width:7px;height:7px;background:var(--maroon);transform:rotate(45deg)"></b>Diamond = leaders only</span>';
+    '<span><i class="sw dash"></i>Dashed outline = time TBC</span>';
 }
 
 function render() {
